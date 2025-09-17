@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+
+{% block title %}Quản lý người dùng - SimpleCRM{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-users"></i> Quản lý người dùng</h2>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addUserModal">
+                <i class="fas fa-plus"></i> Thêm người dùng
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Users List -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list"></i> Danh sách người dùng</h5>
+            </div>
+            <div class="card-body">
+                <div id="usersList">
+                    <div class="text-center">
+                        <div class="loading-spinner"></div>
+                        <p>Đang tải...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addUserModalLabel">Thêm người dùng mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addUserForm">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Tên đăng nhập <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Mật khẩu <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" id="password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="displayName" class="form-label">Tên hiển thị <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="displayName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email">
+                    </div>
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Vai trò <span class="text-danger">*</span></label>
+                        <select class="form-select" id="role" required>
+                            <option value="">Chọn vai trò</option>
+                            <option value="sale">Nhân viên bán hàng</option>
+                            <option value="manager">Quản lý</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-success" onclick="createUser()">
+                    <i class="fas fa-plus"></i> Tạo người dùng
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editUserModalLabel">Chỉnh sửa người dùng</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editUserForm">
+                    <input type="hidden" id="editUserId">
+                    <div class="mb-3">
+                        <label for="editDisplayName" class="form-label">Tên hiển thị <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editDisplayName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editEmail" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="editEmail">
+                    </div>
+                    <div class="mb-3">
+                        <label for="editRole" class="form-label">Vai trò <span class="text-danger">*</span></label>
+                        <select class="form-select" id="editRole" required>
+                            <option value="sale">Nhân viên bán hàng</option>
+                            <option value="manager">Quản lý</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" onclick="updateUser()">
+                    <i class="fas fa-save"></i> Cập nhật
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadUsers();
+});
+
+async function loadUsers() {
+    try {
+        const users = await crm.makeRequest('/auth/users');
+        displayUsers(users);
+    } catch (error) {
+        document.getElementById('usersList').innerHTML =
+            '<div class="alert alert-danger">Không thể tải danh sách người dùng</div>';
+    }
+}
+
+function displayUsers(users) {
+    const usersList = document.getElementById('usersList');
+
+    if (!users || users.length === 0) {
+        usersList.innerHTML = '<div class="alert alert-info">Không có người dùng nào</div>';
+        return;
+    }
+
+    const table = `
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Tên đăng nhập</th>
+                        <th>Tên hiển thị</th>
+                        <th>Email</th>
+                        <th>Vai trò</th>
+                        <th>Ngày tạo</th>
+                        <th>Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${users.map(user => `
+                        <tr>
+                            <td>${user.id}</td>
+                            <td>${user.username}</td>
+                            <td>${user.display_name}</td>
+                            <td>${user.email || 'N/A'}</td>
+                            <td>
+                                <span class="badge ${getRoleBadgeClass(user.role)}">
+                                    ${getRoleLabel(user.role)}
+                                </span>
+                            </td>
+                            <td>${formatDateTime(user.created_at)}</td>
+                            <td>
+                                <button onclick="editUser(${user.id})" class="btn btn-warning btn-sm">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    usersList.innerHTML = table;
+}
+
+async function createUser() {
+    const form = document.getElementById('addUserForm');
+    if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+    }
+
+    const userData = {
+        username: document.getElementById('username').value,
+        password: document.getElementById('password').value,
+        display_name: document.getElementById('displayName').value,
+        email: document.getElementById('email').value || null,
+        role: document.getElementById('role').value
+    };
+
+    try {
+        await crm.makeRequest('/auth/create-user', {
+            method: 'POST',
+            body: JSON.stringify(userData)
+        });
+
+        crm.showAlert('Tạo người dùng thành công', 'success');
+
+        // Close modal and reset form
+        const modal = bootstrap.Modal.getInstance(document.getElementById('addUserModal'));
+        modal.hide();
+        form.reset();
+
+        // Reload users list
+        await loadUsers();
+    } catch (error) {
+        crm.showAlert('Không thể tạo người dùng: ' + (error.detail || error.message), 'danger');
+    }
+}
+
+async function editUser(userId) {
+    try {
+        const users = await crm.makeRequest('/auth/users');
+        const user = users.find(u => u.id === userId);
+
+        if (!user) {
+            crm.showAlert('Không tìm thấy người dùng', 'danger');
+            return;
+        }
+
+        // Populate edit form
+        document.getElementById('editUserId').value = user.id;
+        document.getElementById('editDisplayName').value = user.display_name;
+        document.getElementById('editEmail').value = user.email || '';
+        document.getElementById('editRole').value = user.role;
+
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+        modal.show();
+    } catch (error) {
+        crm.showAlert('Không thể tải thông tin người dùng', 'danger');
+    }
+}
+
+async function updateUser() {
+    const form = document.getElementById('editUserForm');
+    if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+    }
+
+    const userId = document.getElementById('editUserId').value;
+    const userData = {
+        display_name: document.getElementById('editDisplayName').value,
+        email: document.getElementById('editEmail').value || null,
+        role: document.getElementById('editRole').value
+    };
+
+    try {
+        await crm.makeRequest(`/auth/users/${userId}`, {
+            method: 'PUT',
+            body: JSON.stringify(userData)
+        });
+
+        crm.showAlert('Cập nhật người dùng thành công', 'success');
+
+        // Close modal
+        const modal = bootstrap.Modal.getInstance(document.getElementById('editUserModal'));
+        modal.hide();
+
+        // Reload users list
+        await loadUsers();
+    } catch (error) {
+        crm.showAlert('Không thể cập nhật người dùng: ' + (error.detail || error.message), 'danger');
+    }
+}
+
+
+function getRoleLabel(role) {
+    const labels = {
+        'sale': 'Nhân viên bán hàng',
+        'manager': 'Quản lý'
+    };
+    return labels[role] || role;
+}
+
+function getRoleBadgeClass(role) {
+    const classes = {
+        'sale': 'bg-primary',
+        'manager': 'bg-warning text-dark'
+    };
+    return classes[role] || 'bg-secondary';
+}
+
+function formatDateTime(dateString) {
+    return new Date(dateString).toLocaleString('vi-VN');
+}
+</script>
+{% endblock %}

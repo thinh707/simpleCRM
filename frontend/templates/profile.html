@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+
+{% block title %}Hồ sơ cá nhân - SimpleCRM{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-user-edit"></i> Hồ sơ cá nhân</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-edit"></i> Chỉnh sửa thông tin</h5>
+            </div>
+            <div class="card-body">
+                <form id="profileForm">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Tên đăng nhập</label>
+                        <input type="text" class="form-control" id="username" readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="displayName" class="form-label">Tên hiển thị *</label>
+                        <input type="text" class="form-control" id="displayName" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Vai trò</label>
+                        <input type="text" class="form-control" id="role" readonly>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="createdAt" class="form-label">Ngày tạo tài khoản</label>
+                        <input type="text" class="form-control" id="createdAt" readonly>
+                    </div>
+
+                    <hr>
+
+                    <div class="mb-3">
+                        <label for="newPassword" class="form-label">Mật khẩu mới</label>
+                        <input type="password" class="form-control" id="newPassword"
+                               placeholder="Để trống nếu không muốn đổi mật khẩu">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="confirmPassword" class="form-label">Xác nhận mật khẩu mới</label>
+                        <input type="password" class="form-control" id="confirmPassword">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Lưu thay đổi
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar"></i> Thống kê của tôi</h5>
+            </div>
+            <div class="card-body">
+                <div id="userStats">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-bell"></i> Thông báo gần đây</h5>
+            </div>
+            <div class="card-body">
+                <div id="recentNotifications">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadUserProfile();
+    await loadUserStats();
+    await loadRecentNotifications();
+    setupEventListeners();
+});
+
+function setupEventListeners() {
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await updateProfile();
+    });
+
+    // Password confirmation validation
+    document.getElementById('confirmPassword').addEventListener('input', validatePassword);
+    document.getElementById('newPassword').addEventListener('input', validatePassword);
+}
+
+async function loadUserProfile() {
+    try {
+        const user = await crm.makeRequest('/auth/me');
+
+        document.getElementById('username').value = user.username;
+        document.getElementById('displayName').value = user.display_name;
+        document.getElementById('role').value = user.role === 'manager' ? 'Manager' : 'Sale';
+        document.getElementById('createdAt').value = formatDateTime(user.created_at);
+
+    } catch (error) {
+        crm.showAlert('Không thể tải thông tin người dùng', 'danger');
+    }
+}
+
+async function loadUserStats() {
+    try {
+        const stats = await crm.loadDashboardStats();
+
+        let statsHtml = '';
+
+        if (crm.user.role === 'manager') {
+            statsHtml = `
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Tổng khách hàng:</span>
+                        <strong>${stats.total_customers || 0}</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Khách hàng mới:</span>
+                        <strong class="text-success">${stats.new_customers || 0}</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Tổng hoạt động:</span>
+                        <strong class="text-info">${stats.total_activities || 0}</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Số nhân viên sale:</span>
+                        <strong class="text-warning">${stats.total_sales || 0}</strong>
+                    </div>
+                </div>
+            `;
+        } else {
+            statsHtml = `
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Khách hàng của tôi:</span>
+                        <strong>${stats.total_customers || 0}</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Khách hàng mới:</span>
+                        <strong class="text-success">${stats.new_customers || 0}</strong>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Hoạt động của tôi:</span>
+                        <strong class="text-info">${stats.my_activities || 0}</strong>
+                    </div>
+                </div>
+            `;
+        }
+
+        document.getElementById('userStats').innerHTML = statsHtml;
+
+    } catch (error) {
+        document.getElementById('userStats').innerHTML =
+            '<div class="alert alert-warning">Không thể tải thống kê</div>';
+    }
+}
+
+async function loadRecentNotifications() {
+    try {
+        const notifications = await crm.makeRequest('/notifications?limit=5');
+
+        if (!notifications || notifications.length === 0) {
+            document.getElementById('recentNotifications').innerHTML =
+                '<div class="text-muted text-center">Không có thông báo mới</div>';
+            return;
+        }
+
+        const notificationsHtml = notifications.map(notification => `
+            <div class="notification-item ${notification.is_read ? '' : 'unread'} mb-2">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1">${notification.title}</h6>
+                        <p class="mb-1 small">${notification.message}</p>
+                        <small class="text-muted">${formatDateTime(notification.created_at)}</small>
+                    </div>
+                    ${!notification.is_read ? '<span class="badge bg-primary">Mới</span>' : ''}
+                </div>
+            </div>
+        `).join('');
+
+        document.getElementById('recentNotifications').innerHTML = notificationsHtml;
+
+    } catch (error) {
+        document.getElementById('recentNotifications').innerHTML =
+            '<div class="alert alert-warning">Không thể tải thông báo</div>';
+    }
+}
+
+async function updateProfile() {
+    try {
+        const displayName = document.getElementById('displayName').value;
+        const newPassword = document.getElementById('newPassword').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+
+        if (!displayName.trim()) {
+            crm.showAlert('Tên hiển thị không được để trống', 'warning');
+            return;
+        }
+
+        if (newPassword && newPassword !== confirmPassword) {
+            crm.showAlert('Mật khẩu xác nhận không khớp', 'warning');
+            return;
+        }
+
+        const updateData = {
+            display_name: displayName.trim()
+        };
+
+        if (newPassword) {
+            updateData.password = newPassword;
+        }
+
+        const updatedUser = await crm.makeRequest('/auth/me', {
+            method: 'PUT',
+            body: JSON.stringify(updateData)
+        });
+
+        // Update local user info
+        crm.user = updatedUser;
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+
+        // Update display name in header
+        const userDisplayElement = document.getElementById('user-display-name');
+        if (userDisplayElement) {
+            userDisplayElement.textContent = updatedUser.display_name;
+        }
+
+        // Clear password fields
+        document.getElementById('newPassword').value = '';
+        document.getElementById('confirmPassword').value = '';
+
+        crm.showAlert('Cập nhật hồ sơ thành công', 'success');
+
+    } catch (error) {
+        crm.showAlert('Không thể cập nhật hồ sơ: ' + error.message, 'danger');
+    }
+}
+
+function validatePassword() {
+    const newPassword = document.getElementById('newPassword').value;
+    const confirmPassword = document.getElementById('confirmPassword').value;
+
+    if (newPassword && confirmPassword && newPassword !== confirmPassword) {
+        document.getElementById('confirmPassword').setCustomValidity('Mật khẩu không khớp');
+    } else {
+        document.getElementById('confirmPassword').setCustomValidity('');
+    }
+}
+
+function formatDateTime(dateString) {
+    return new Date(dateString).toLocaleString('vi-VN');
+}
+</script>
+{% endblock %}

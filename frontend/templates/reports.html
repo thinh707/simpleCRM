@@ -1,0 +1,441 @@
+{% extends "base.html" %}
+
+{% block title %}Báo cáo - SimpleCRM{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-chart-bar"></i> Báo cáo và thống kê</h2>
+    </div>
+</div>
+
+<!-- Performance Metrics -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-line"></i> Hiệu suất theo thời gian</h5>
+            </div>
+            <div class="card-body">
+                <form id="metricsForm" class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <select class="form-select" id="period">
+                            <option value="week">Tuần này</option>
+                            <option value="month" selected>Tháng này</option>
+                            <option value="quarter">Quý này</option>
+                            <option value="year">Năm này</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-sync-alt"></i> Cập nhật
+                        </button>
+                    </div>
+                </form>
+                <div id="performanceMetrics">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Export Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-download"></i> Export dữ liệu</h5>
+            </div>
+            <div class="card-body">
+                <form id="exportForm" class="row g-3">
+                    <div class="col-md-3">
+                        <select class="form-select" id="exportFormat">
+                            <option value="json">JSON</option>
+                            <option value="csv">CSV</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="exportIndustry">
+                            <option value="">Tất cả ngành</option>
+                            <option value="CONSTRUCTION">Xây dựng</option>
+                            <option value="ELECTRICAL">Điện</option>
+                            <option value="ENGINEERING PLASTICS">Nhựa kỹ thuật</option>
+                            <option value="FILM">Phim</option>
+                            <option value="FOAMING">Tạo bọt</option>
+                            <option value="FURNITURE">Nội thất</option>
+                            <option value="HOUSEWARES">Đồ gia dụng</option>
+                            <option value="PACKAGING">Đóng gói</option>
+                            <option value="PIPE MANUFACTURE">Sản xuất ống</option>
+                            <option value="PLASTIC INDUSTRIAL">Nhựa công nghiệp</option>
+                            <option value="SHOES">Giày dép</option>
+                            <option value="STATIONERY">Văn phòng phẩm</option>
+                            <option value="TEXTILES">Dệt may</option>
+                            <option value="TOYS">Đồ chơi</option>
+                            <option value="TRANSPORT">Vận chuyển</option>
+                            <option value="OEM">OEM</option>
+                            <option value="OTHER">Khác</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3" id="export-sale-filter" style="display: none;">
+                        <select class="form-select" id="exportSaleId">
+                            <option value="">Tất cả sale</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="fas fa-download"></i> Export
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Industry Distribution Chart -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-pie"></i> Phân bố theo ngành</h5>
+            </div>
+            <div class="card-body">
+                <div id="industryChart">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sales Distribution Chart (Manager only) -->
+    <div class="col-md-6" id="sales-chart-section" style="display: none;">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-users"></i> Phân bố theo Sale</h5>
+            </div>
+            <div class="card-body">
+                <div id="salesChart">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activities Summary -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-clock"></i> Tóm tắt hoạt động gần đây</h5>
+            </div>
+            <div class="card-body">
+                <div id="recentActivitiesSummary">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadReports();
+    setupEventListeners();
+
+    // Show additional features for managers
+    if (crm.user.role === 'manager') {
+        document.getElementById('export-sale-filter').style.display = 'block';
+        document.getElementById('sales-chart-section').style.display = 'block';
+        await loadSalesForExport();
+    }
+});
+
+function setupEventListeners() {
+    document.getElementById('metricsForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await loadPerformanceMetrics();
+    });
+
+    document.getElementById('exportForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await exportData();
+    });
+}
+
+async function loadReports() {
+    await Promise.all([
+        loadPerformanceMetrics(),
+        loadIndustryChart(),
+        loadSalesChart(),
+        loadRecentActivitiesSummary()
+    ]);
+}
+
+async function loadPerformanceMetrics() {
+    try {
+        const period = document.getElementById('period').value;
+        const metrics = await crm.makeRequest(`/dashboard/performance-metrics?period=${period}`);
+
+        let html = '';
+        if (crm.user.role === 'manager' && metrics.sales_performance) {
+            html = `
+                <div class="row mb-3">
+                    <div class="col-md-12">
+                        <h6>Tổng quan hệ thống</h6>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="stat-card">
+                                    <div class="stat-number">${metrics.total_metrics.total_customers}</div>
+                                    <div class="stat-label">Tổng khách hàng</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="stat-card success">
+                                    <div class="stat-number">${metrics.total_metrics.new_customers}</div>
+                                    <div class="stat-label">Khách hàng mới</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="stat-card warning">
+                                    <div class="stat-number">${metrics.total_metrics.activities_count}</div>
+                                    <div class="stat-label">Hoạt động</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <h6>Hiệu suất từng Sale</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Sale</th>
+                                <th>Tổng KH</th>
+                                <th>KH mới</th>
+                                <th>Hoạt động</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${metrics.sales_performance.map(sale => `
+                                <tr>
+                                    <td>${sale.sale_name}</td>
+                                    <td>${sale.total_customers}</td>
+                                    <td>${sale.new_customers}</td>
+                                    <td>${sale.activities_count}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        } else {
+            html = `
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="stat-card">
+                            <div class="stat-number">${metrics.total_customers}</div>
+                            <div class="stat-label">Khách hàng của tôi</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card success">
+                            <div class="stat-number">${metrics.new_customers}</div>
+                            <div class="stat-label">Khách hàng mới</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card warning">
+                            <div class="stat-number">${metrics.activities_count}</div>
+                            <div class="stat-label">Hoạt động của tôi</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        document.getElementById('performanceMetrics').innerHTML = html;
+    } catch (error) {
+        document.getElementById('performanceMetrics').innerHTML =
+            '<div class="alert alert-danger">Không thể tải dữ liệu hiệu suất</div>';
+    }
+}
+
+async function loadIndustryChart() {
+    try {
+        const industryData = await crm.loadCustomersByIndustry();
+
+        if (!industryData || Object.keys(industryData).length === 0) {
+            document.getElementById('industryChart').innerHTML =
+                '<div class="alert alert-info">Chưa có dữ liệu</div>';
+            return;
+        }
+
+        const chartHtml = Object.entries(industryData)
+            .sort(([,a], [,b]) => b - a)
+            .map(([industry, count]) => `
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="badge ${getIndustryClass(industry)} me-2">${industry}</span>
+                    <div class="flex-grow-1 mx-3">
+                        <div class="progress">
+                            <div class="progress-bar" style="width: ${(count / Math.max(...Object.values(industryData))) * 100}%"></div>
+                        </div>
+                    </div>
+                    <strong>${count}</strong>
+                </div>
+            `).join('');
+
+        document.getElementById('industryChart').innerHTML = chartHtml;
+    } catch (error) {
+        document.getElementById('industryChart').innerHTML =
+            '<div class="alert alert-danger">Không thể tải dữ liệu</div>';
+    }
+}
+
+async function loadSalesChart() {
+    if (crm.user.role !== 'manager') return;
+
+    try {
+        const salesData = await crm.makeRequest('/dashboard/customers-by-sale');
+
+        if (!salesData || Object.keys(salesData).length === 0) {
+            document.getElementById('salesChart').innerHTML =
+                '<div class="alert alert-info">Chưa có dữ liệu</div>';
+            return;
+        }
+
+        const chartHtml = Object.entries(salesData)
+            .sort(([,a], [,b]) => b - a)
+            .map(([saleName, count]) => `
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="me-2">${saleName}</span>
+                    <div class="flex-grow-1 mx-3">
+                        <div class="progress">
+                            <div class="progress-bar bg-success" style="width: ${(count / Math.max(...Object.values(salesData))) * 100}%"></div>
+                        </div>
+                    </div>
+                    <strong>${count}</strong>
+                </div>
+            `).join('');
+
+        document.getElementById('salesChart').innerHTML = chartHtml;
+    } catch (error) {
+        document.getElementById('salesChart').innerHTML =
+            '<div class="alert alert-danger">Không thể tải dữ liệu</div>';
+    }
+}
+
+async function loadRecentActivitiesSummary() {
+    try {
+        const activities = await crm.loadRecentActivities(20);
+
+        if (!activities || activities.length === 0) {
+            document.getElementById('recentActivitiesSummary').innerHTML =
+                '<div class="alert alert-info">Chưa có hoạt động nào</div>';
+            return;
+        }
+
+        // Group activities by type
+        const activityTypes = {};
+        activities.forEach(activity => {
+            if (!activityTypes[activity.activity_type]) {
+                activityTypes[activity.activity_type] = 0;
+            }
+            activityTypes[activity.activity_type]++;
+        });
+
+        const summaryHtml = Object.entries(activityTypes)
+            .map(([type, count]) => `
+                <div class="col-md-2 mb-2">
+                    <div class="text-center">
+                        <div class="h4 text-primary">${count}</div>
+                        <small>${getActivityTypeLabel(type)}</small>
+                    </div>
+                </div>
+            `).join('');
+
+        document.getElementById('recentActivitiesSummary').innerHTML = `
+            <div class="row">
+                ${summaryHtml}
+            </div>
+        `;
+    } catch (error) {
+        document.getElementById('recentActivitiesSummary').innerHTML =
+            '<div class="alert alert-danger">Không thể tải dữ liệu</div>';
+    }
+}
+
+async function loadSalesForExport() {
+    try {
+        const users = await crm.makeRequest('/auth/users');
+        const salesSelect = document.getElementById('exportSaleId');
+
+        users.filter(u => u.role === 'sale').forEach(user => {
+            const option = document.createElement('option');
+            option.value = user.id;
+            option.textContent = user.display_name;
+            salesSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Failed to load sales:', error);
+    }
+}
+
+async function exportData() {
+    try {
+        const format = document.getElementById('exportFormat').value;
+        const industry = document.getElementById('exportIndustry').value;
+        const saleId = document.getElementById('exportSaleId')?.value;
+
+        const params = new URLSearchParams({ format });
+        if (industry) params.append('industry', industry);
+        if (saleId) params.append('sale_id', saleId);
+
+        const url = `/api/dashboard/export/customers?${params.toString()}`;
+
+        if (format === 'json') {
+            // For JSON, open in new tab
+            window.open(url, '_blank');
+        } else {
+            // For CSV, download file
+            const response = await fetch(url, {
+                headers: {
+                    'Authorization': `Bearer ${crm.token}`
+                }
+            });
+
+            const blob = await response.blob();
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = `customers_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(downloadUrl);
+        }
+
+        crm.showAlert('Export dữ liệu thành công', 'success');
+    } catch (error) {
+        crm.showAlert('Không thể export dữ liệu: ' + error.message, 'danger');
+    }
+}
+
+function getIndustryClass(industry) {
+    return `industry-${industry.toLowerCase().replace(/\s+/g, '-')}`;
+}
+
+function getActivityTypeLabel(type) {
+    const labels = {
+        'phone_call': 'Gọi điện',
+        'email': 'Email',
+        'meeting': 'Họp',
+        'product_demo': 'Demo',
+        'follow_up': 'Follow-up',
+        'other': 'Khác'
+    };
+    return labels[type] || type;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+=== NEW CREATE CUSTOMER CALLED ===
+Customer data: {'tax_code': 'test123', 'company_name': None, 'contact_person': None, 'phone': None, 'email': None, 'address': None, 'product': 'test product', 'registration_date': datetime.date(2024, 1, 1), 'discussion_content': 'test discussion', 'industry_group': <IndustryGroup.OTHER: 'OTHER'>, 'notes': None, 'assigned_sale_id': None}
+ERROR: Object of type date is not JSON serializable
+=== NEW CREATE CUSTOMER CALLED ===
+Customer data: {'tax_code': 'test789', 'company_name': None, 'contact_person': None, 'phone': None, 'email': None, 'address': None, 'product': 'test product', 'registration_date': datetime.date(2024, 1, 1), 'discussion_content': 'test discussion', 'industry_group': <IndustryGroup.OTHER: 'OTHER'>, 'notes': None, 'assigned_sale_id': None}
+SUCCESS: Created customer ID 1
+=== CREATE CUSTOMER CALLED ===
+Customer data: {'tax_code': 'test456', 'company_name': None, 'contact_person': None, 'phone': None, 'email': None, 'address': None, 'product': 'test product', 'registration_date': datetime.date(2024, 1, 1), 'discussion_content': 'test discussion', 'industry_group': <IndustryGroup.OTHER: 'OTHER'>, 'notes': None, 'assigned_sale_id': None}
+SUCCESS: Created customer ID 2
+SUCCESS: Created customer ID 3
+SUCCESS: Created customer ID 4
+SUCCESS: Created customer ID 5
+SUCCESS: Created customer ID 6
+SUCCESS: Created customer ID 7

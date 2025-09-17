@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}Khách hàng - SimpleCRM{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-users"></i> Quản lý khách hàng</h2>
+            <a href="/customers/add" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Thêm khách hàng
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Search and Filter -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <form id="searchForm" class="row g-3">
+                    <div class="col-md-4">
+                        <input type="text" class="form-control" id="search" placeholder="Tìm theo tên công ty, mã thuế, người liên hệ...">
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="industry">
+                            <option value="">Tất cả ngành</option>
+                            <option value="CONSTRUCTION">Xây dựng</option>
+                            <option value="ELECTRICAL">Điện</option>
+                            <option value="ENGINEERING PLASTICS">Nhựa kỹ thuật</option>
+                            <option value="FILM">Phim</option>
+                            <option value="FOAMING">Tạo bọt</option>
+                            <option value="FURNITURE">Nội thất</option>
+                            <option value="HOUSEWARES">Đồ gia dụng</option>
+                            <option value="PACKAGING">Đóng gói</option>
+                            <option value="PIPE MANUFACTURE">Sản xuất ống</option>
+                            <option value="PLASTIC INDUSTRIAL">Nhựa công nghiệp</option>
+                            <option value="SHOES">Giày dép</option>
+                            <option value="STATIONERY">Văn phòng phẩm</option>
+                            <option value="TEXTILES">Dệt may</option>
+                            <option value="TOYS">Đồ chơi</option>
+                            <option value="TRANSPORT">Vận chuyển</option>
+                            <option value="OEM">OEM</option>
+                            <option value="OTHER">Khác</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3" id="sale-filter" style="display: none;">
+                        <select class="form-select" id="saleId">
+                            <option value="">Tất cả sale</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-secondary w-100">
+                            <i class="fas fa-search"></i> Tìm kiếm
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Customer List -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list"></i> Danh sách khách hàng</h5>
+            </div>
+            <div class="card-body">
+                <div id="customerList">
+                    <div class="text-center">
+                        <div class="loading-spinner"></div>
+                        <p>Đang tải...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentPage = 0;
+const pageSize = 20;
+
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadCustomers();
+    setupEventListeners();
+
+    // Show sale filter for managers
+    if (crm.user.role === 'manager') {
+        document.getElementById('sale-filter').style.display = 'block';
+        await loadSales();
+    }
+});
+
+function setupEventListeners() {
+    document.getElementById('searchForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        currentPage = 0;
+        await loadCustomers();
+    });
+}
+
+async function loadSales() {
+    try {
+        const users = await crm.makeRequest('/auth/users');
+        const salesSelect = document.getElementById('saleId');
+
+        users.filter(u => u.role === 'sale').forEach(user => {
+            const option = document.createElement('option');
+            option.value = user.id;
+            option.textContent = user.display_name;
+            salesSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Failed to load sales:', error);
+    }
+}
+
+async function loadCustomers() {
+    try {
+        const search = document.getElementById('search').value;
+        const industry = document.getElementById('industry').value;
+        const saleId = document.getElementById('saleId')?.value;
+
+        const params = {
+            skip: currentPage * pageSize,
+            limit: pageSize
+        };
+
+        if (search) params.search = search;
+        if (industry) params.industry = industry;
+        if (saleId) params.sale_id = saleId;
+
+        const customers = await crm.loadCustomers(params);
+        displayCustomers(customers);
+    } catch (error) {
+        document.getElementById('customerList').innerHTML =
+            '<div class="alert alert-danger">Không thể tải danh sách khách hàng</div>';
+    }
+}
+
+function displayCustomers(customers) {
+    const customerList = document.getElementById('customerList');
+
+    if (!customers || customers.length === 0) {
+        customerList.innerHTML = '<div class="alert alert-info">Không có khách hàng nào</div>';
+        return;
+    }
+
+    const table = `
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Mã số thuế</th>
+                        <th>Tên công ty</th>
+                        <th>Người liên hệ</th>
+                        <th>Ngành</th>
+                        <th>Sale phụ trách</th>
+                        <th>Ngày đăng ký</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${customers.map(customer => `
+                        <tr>
+                            <td><strong>${customer.tax_code}</strong></td>
+                            <td>${customer.company_name || 'N/A'}</td>
+                            <td>
+                                ${customer.contact_person || 'N/A'}
+                                ${customer.phone ? `<br><small>${customer.phone}</small>` : ''}
+                            </td>
+                            <td><span class="badge ${getIndustryClass(customer.industry_group)}">${customer.industry_group}</span></td>
+                            <td>${customer.assigned_sale_name || 'Chưa phân công'}</td>
+                            <td>${formatDate(customer.registration_date)}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="/customers/${customer.id}/view" class="btn btn-info">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    ${canEdit(customer) ? `
+                                        <a href="/customers/${customer.id}/edit" class="btn btn-warning">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                    ` : ''}
+                                    ${canDelete() ? `
+                                        <button onclick="deleteCustomer(${customer.id})" class="btn btn-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    customerList.innerHTML = table;
+}
+
+function canEdit(customer) {
+    if (crm.user.role === 'manager') return true;
+    return crm.user.role === 'sale' && customer.assigned_sale_id === crm.user.id;
+}
+
+function canDelete() {
+    return crm.user.role === 'manager';
+}
+
+async function deleteCustomer(customerId) {
+    if (!confirm('Bạn có chắc chắn muốn xóa khách hàng này?')) return;
+
+    try {
+        await crm.deleteCustomer(customerId);
+        crm.showAlert('Xóa khách hàng thành công', 'success');
+        await loadCustomers();
+    } catch (error) {
+        crm.showAlert('Không thể xóa khách hàng', 'danger');
+    }
+}
+
+function getIndustryClass(industry) {
+    return `industry-${industry.toLowerCase().replace(/\s+/g, '-')}`;
+}
+
+function formatDate(dateString) {
+    return new Date(dateString).toLocaleDateString('vi-VN');
+}
+</script>
+{% endblock %}

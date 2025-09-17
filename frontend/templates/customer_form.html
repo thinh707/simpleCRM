@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {% if mode == 'add' %}
+        Thêm khách hàng - SimpleCRM
+    {% else %}
+        Chỉnh sửa khách hàng - SimpleCRM
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>
+                <i class="fas fa-user-plus"></i>
+                {% if mode == 'add' %}
+                    Thêm khách hàng mới
+                {% else %}
+                    Chỉnh sửa khách hàng
+                {% endif %}
+            </h2>
+            <a href="/customers" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Quay lại
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-edit"></i> Thông tin khách hàng</h5>
+            </div>
+            <div class="card-body">
+                <form id="customerForm">
+                    <div class="row">
+                        <!-- Required Fields -->
+                        <div class="col-md-6 mb-3">
+                            <label for="taxCode" class="form-label">Mã số thuế *</label>
+                            <input type="text" class="form-control" id="taxCode" required>
+                            <div id="taxCodeWarning" class="tax-code-warning" style="display: none;"></div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="industryGroup" class="form-label">Nhóm ngành *</label>
+                            <select class="form-select" id="industryGroup" required>
+                                <option value="">Chọn nhóm ngành...</option>
+                                <option value="CONSTRUCTION">Xây dựng</option>
+                                <option value="ELECTRICAL">Điện</option>
+                                <option value="ENGINEERING PLASTICS">Nhựa kỹ thuật</option>
+                                <option value="FILM">Phim</option>
+                                <option value="FOAMING">Tạo bọt</option>
+                                <option value="FURNITURE">Nội thất</option>
+                                <option value="HOUSEWARES">Đồ gia dụng</option>
+                                <option value="PACKAGING">Đóng gói</option>
+                                <option value="PIPE MANUFACTURE">Sản xuất ống</option>
+                                <option value="PLASTIC INDUSTRIAL">Nhựa công nghiệp</option>
+                                <option value="SHOES">Giày dép</option>
+                                <option value="STATIONERY">Văn phòng phẩm</option>
+                                <option value="TEXTILES">Dệt may</option>
+                                <option value="TOYS">Đồ chơi</option>
+                                <option value="TRANSPORT">Vận chuyển</option>
+                                <option value="OEM">OEM</option>
+                                <option value="OTHER">Khác</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 mb-3">
+                            <label for="product" class="form-label">Sản phẩm/Dịch vụ *</label>
+                            <textarea class="form-control" id="product" rows="2" required
+                                      placeholder="Mô tả chi tiết sản phẩm/dịch vụ khách hàng quan tâm..."></textarea>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="registrationDate" class="form-label">Ngày đăng ký *</label>
+                            <input type="date" class="form-control" id="registrationDate" required>
+                        </div>
+
+                        <div class="col-md-6 mb-3" id="assignedSaleField" style="display: none;">
+                            <label for="assignedSaleId" class="form-label">Phân công cho Sale</label>
+                            <select class="form-select" id="assignedSaleId">
+                                <option value="">Chọn sale...</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 mb-3">
+                            <label for="discussionContent" class="form-label">Nội dung trao đổi *</label>
+                            <textarea class="form-control" id="discussionContent" rows="3" required
+                                      placeholder="Chi tiết các cuộc trao đổi, thảo luận với khách hàng..."></textarea>
+                        </div>
+
+                        <!-- Optional Fields -->
+                        <hr>
+                        <h6 class="text-muted mb-3">Thông tin bổ sung (không bắt buộc)</h6>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="companyName" class="form-label">Tên công ty</label>
+                            <input type="text" class="form-control" id="companyName">
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="contactPerson" class="form-label">Người liên hệ</label>
+                            <input type="text" class="form-control" id="contactPerson">
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="phone" class="form-label">Số điện thoại</label>
+                            <input type="tel" class="form-control" id="phone">
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email">
+                        </div>
+
+                        <div class="col-12 mb-3">
+                            <label for="address" class="form-label">Địa chỉ</label>
+                            <textarea class="form-control" id="address" rows="2"></textarea>
+                        </div>
+
+                        <div class="col-12 mb-3">
+                            <label for="notes" class="form-label">Ghi chú thêm</label>
+                            <textarea class="form-control" id="notes" rows="3"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-secondary" onclick="window.history.back()">
+                            <i class="fas fa-times"></i> Hủy
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i>
+                            {% if mode == 'add' %}
+                                Thêm khách hàng
+                            {% else %}
+                                Cập nhật
+                            {% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle"></i> Hướng dẫn</h5>
+            </div>
+            <div class="card-body">
+                <h6>Trường bắt buộc (*)</h6>
+                <ul class="list-unstyled">
+                    <li><i class="fas fa-check text-success"></i> Mã số thuế</li>
+                    <li><i class="fas fa-check text-success"></i> Nhóm ngành</li>
+                    <li><i class="fas fa-check text-success"></i> Sản phẩm/Dịch vụ</li>
+                    <li><i class="fas fa-check text-success"></i> Ngày đăng ký</li>
+                    <li><i class="fas fa-check text-success"></i> Nội dung trao đổi</li>
+                </ul>
+
+                <hr>
+
+                <h6>Lưu ý</h6>
+                <ul class="small text-muted">
+                    <li>Mã số thuế sẽ được kiểm tra trùng lặp tự động</li>
+                    <li>Ngày đăng ký có thể là ngày khách hàng bắt đầu quan tâm</li>
+                    <li>Nội dung trao đổi nên ghi chi tiết để dễ theo dõi</li>
+                </ul>
+            </div>
+        </div>
+
+        {% if mode == 'edit' %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Lịch sử hoạt động</h5>
+            </div>
+            <div class="card-body">
+                <div id="customerActivities">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const mode = '{{ mode }}';
+const customerId = {% if customer_id and customer_id != 'None' %}{{ customer_id }}{% else %}null{% endif %};
+
+document.addEventListener('DOMContentLoaded', async () => {
+    // Set default date to today
+    document.getElementById('registrationDate').value = new Date().toISOString().split('T')[0];
+
+    // Show sale assignment field for managers
+    if (crm.user.role === 'manager') {
+        document.getElementById('assignedSaleField').style.display = 'block';
+        await loadSales();
+    }
+
+    // Load customer data for edit mode
+    if (mode === 'edit' && customerId) {
+        await loadCustomerData();
+        await loadCustomerActivities();
+    }
+
+    setupEventListeners();
+});
+
+function setupEventListeners() {
+    // Form submission
+    document.getElementById('customerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveCustomer();
+    });
+
+    // Tax code validation
+    document.getElementById('taxCode').addEventListener('blur', async (e) => {
+        await checkTaxCodeDuplicate(e.target.value);
+    });
+}
+
+async function loadSales() {
+    try {
+        const users = await crm.makeRequest('/auth/users');
+        const salesSelect = document.getElementById('assignedSaleId');
+
+        users.filter(u => u.role === 'sale').forEach(user => {
+            const option = document.createElement('option');
+            option.value = user.id;
+            option.textContent = user.display_name;
+            salesSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Failed to load sales:', error);
+    }
+}
+
+async function loadCustomerData() {
+    try {
+        const customer = await crm.makeRequest(`/customers/${customerId}`);
+
+        // Populate form fields
+        document.getElementById('taxCode').value = customer.tax_code || '';
+        document.getElementById('companyName').value = customer.company_name || '';
+        document.getElementById('contactPerson').value = customer.contact_person || '';
+        document.getElementById('phone').value = customer.phone || '';
+        document.getElementById('email').value = customer.email || '';
+        document.getElementById('address').value = customer.address || '';
+        document.getElementById('product').value = customer.product || '';
+        document.getElementById('registrationDate').value = customer.registration_date || '';
+        document.getElementById('discussionContent').value = customer.discussion_content || '';
+        document.getElementById('industryGroup').value = customer.industry_group || '';
+        document.getElementById('notes').value = customer.notes || '';
+
+        if (crm.user.role === 'manager' && customer.assigned_sale_id) {
+            document.getElementById('assignedSaleId').value = customer.assigned_sale_id;
+        }
+
+    } catch (error) {
+        crm.showAlert('Không thể tải thông tin khách hàng', 'danger');
+        window.history.back();
+    }
+}
+
+async function loadCustomerActivities() {
+    try {
+        const activities = await crm.makeRequest(`/activities/customer/${customerId}/timeline`);
+
+        if (!activities || activities.length === 0) {
+            document.getElementById('customerActivities').innerHTML =
+                '<p class="text-muted">Chưa có hoạt động nào</p>';
+            return;
+        }
+
+        const activitiesHtml = activities.slice(0, 5).map(activity => `
+            <div class="mb-3">
+                <div class="d-flex justify-content-between">
+                    <small class="text-muted">${formatDate(activity.activity_date)}</small>
+                    <span class="badge bg-secondary">${getActivityTypeLabel(activity.activity_type)}</span>
+                </div>
+                <p class="small mb-0">${activity.description.substring(0, 100)}${activity.description.length > 100 ? '...' : ''}</p>
+            </div>
+        `).join('');
+
+        document.getElementById('customerActivities').innerHTML =
+            activitiesHtml + '<a href="/activities" class="btn btn-sm btn-outline-primary">Xem tất cả</a>';
+
+    } catch (error) {
+        document.getElementById('customerActivities').innerHTML =
+            '<p class="text-muted">Không thể tải hoạt động</p>';
+    }
+}
+
+async function checkTaxCodeDuplicate(taxCode) {
+    if (!taxCode.trim()) return;
+
+    try {
+        const result = await crm.checkTaxCode(taxCode);
+        const warningDiv = document.getElementById('taxCodeWarning');
+
+        if (result.exists) {
+            // Skip warning if editing the same customer
+            if (mode === 'edit' && result.customer && result.customer.id === customerId) {
+                warningDiv.style.display = 'none';
+                return;
+            }
+
+            warningDiv.innerHTML = `
+                <i class="fas fa-exclamation-triangle"></i>
+                Mã số thuế này đã tồn tại cho khách hàng: <strong>${result.customer.company_name || 'N/A'}</strong>
+            `;
+            warningDiv.style.display = 'block';
+        } else {
+            warningDiv.style.display = 'none';
+        }
+    } catch (error) {
+        console.error('Failed to check tax code:', error);
+    }
+}
+
+async function saveCustomer() {
+    try {
+        // Validate required fields
+        const requiredFields = ['taxCode', 'product', 'registrationDate', 'discussionContent', 'industryGroup'];
+        for (const fieldId of requiredFields) {
+            const field = document.getElementById(fieldId);
+            if (!field.value.trim()) {
+                field.focus();
+                crm.showAlert('Vui lòng điền đầy đủ các trường bắt buộc', 'warning');
+                return;
+            }
+        }
+
+        const formData = {
+            tax_code: document.getElementById('taxCode').value.trim(),
+            company_name: document.getElementById('companyName').value.trim() || null,
+            contact_person: document.getElementById('contactPerson').value.trim() || null,
+            phone: document.getElementById('phone').value.trim() || null,
+            email: document.getElementById('email').value.trim() || null,
+            address: document.getElementById('address').value.trim() || null,
+            product: document.getElementById('product').value.trim(),
+            registration_date: document.getElementById('registrationDate').value,
+            discussion_content: document.getElementById('discussionContent').value.trim(),
+            industry_group: document.getElementById('industryGroup').value,
+            notes: document.getElementById('notes').value.trim() || null
+        };
+
+        // Add assigned sale for managers
+        if (crm.user.role === 'manager') {
+            const assignedSaleId = document.getElementById('assignedSaleId').value;
+            if (assignedSaleId) {
+                formData.assigned_sale_id = parseInt(assignedSaleId);
+            }
+        }
+
+        let result;
+        console.log(formData);
+        console.log(mode);  
+        if (mode === 'add') {
+            console.log("run add");  
+            result = await crm.createCustomer(formData);
+            crm.showAlert('Thêm khách hàng thành công', 'success');
+        } else {
+            console.log("run update");  
+            result = await crm.updateCustomer(customerId, formData);
+            crm.showAlert('Cập nhật khách hàng thành công', 'success');
+        }
+
+        // Redirect to customer detail or list
+        setTimeout(() => {
+            if (result && result.id) {
+                window.location.href = `/customers/${result.id}/view`;
+            } else {
+                window.location.href = '/customers';
+            }
+        }, 1000);
+
+    } catch (error) {
+        crm.showAlert(`Không thể ${mode === 'add' ? 'thêm' : 'cập nhật'} khách hàng: ${error.message}`, 'danger');
+    }
+}
+
+function getActivityTypeLabel(type) {
+    const labels = {
+        'phone_call': 'Gọi điện',
+        'email': 'Email',
+        'meeting': 'Họp',
+        'product_demo': 'Demo',
+        'follow_up': 'Follow-up',
+        'other': 'Khác'
+    };
+    return labels[type] || type;
+}
+
+function formatDate(dateString) {
+    return new Date(dateString).toLocaleDateString('vi-VN');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SimpleCRM{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-tachometer-alt"></i> Dashboard</h2>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row" id="stats-cards">
+    <!-- Stats will be loaded here -->
+</div>
+
+<div class="row">
+    <!-- Recent Activities -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-clock"></i> Hoạt động gần đây</h5>
+            </div>
+            <div class="card-body">
+                <div id="recent-activities">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Industry Distribution -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-pie"></i> Phân bố ngành</h5>
+            </div>
+            <div class="card-body">
+                <div id="industry-chart">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Manager-only section -->
+<div class="row mt-4" id="manager-section" style="display: none;">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-users"></i> Phân bố khách hàng theo Sale</h5>
+            </div>
+            <div class="card-body">
+                <div id="sales-distribution">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadDashboard();
+});
+
+async function loadDashboard() {
+    try {
+        // Load statistics
+        await loadStats();
+
+        // Load recent activities
+        await loadRecentActivities();
+
+        // Load industry distribution
+        await loadIndustryDistribution();
+
+        // Load sales distribution for managers
+        if (crm.user.role === 'manager') {
+            document.getElementById('manager-section').style.display = 'block';
+            await loadSalesDistribution();
+        }
+    } catch (error) {
+        console.error('Failed to load dashboard:', error);
+        crm.showAlert('Không thể tải dashboard', 'danger');
+    }
+}
+
+async function loadStats() {
+    try {
+        const stats = await crm.loadDashboardStats();
+
+        let statsHtml = '';
+
+        if (crm.user.role === 'manager') {
+            statsHtml = `
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.total_customers || 0}</div>
+                        <div class="stat-label">Tổng khách hàng</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card success">
+                        <div class="stat-number">${stats.new_customers || 0}</div>
+                        <div class="stat-label">Khách hàng mới</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card warning">
+                        <div class="stat-number">${stats.total_activities || 0}</div>
+                        <div class="stat-label">Hoạt động</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card info">
+                        <div class="stat-number">${stats.total_sales || 0}</div>
+                        <div class="stat-label">Nhân viên Sale</div>
+                    </div>
+                </div>
+            `;
+        } else {
+            statsHtml = `
+                <div class="col-md-4">
+                    <div class="stat-card">
+                        <div class="stat-number">${stats.total_customers || 0}</div>
+                        <div class="stat-label">Khách hàng của tôi</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card success">
+                        <div class="stat-number">${stats.new_customers || 0}</div>
+                        <div class="stat-label">Khách hàng mới</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card warning">
+                        <div class="stat-number">${stats.my_activities || 0}</div>
+                        <div class="stat-label">Hoạt động của tôi</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        document.getElementById('stats-cards').innerHTML = statsHtml;
+    } catch (error) {
+        console.error('Failed to load stats:', error);
+    }
+}
+
+async function loadRecentActivities() {
+    try {
+        const activities = await crm.loadRecentActivities(10);
+
+        if (!activities || activities.length === 0) {
+            document.getElementById('recent-activities').innerHTML =
+                '<p class="text-muted">Chưa có hoạt động nào</p>';
+            return;
+        }
+
+        const activitiesHtml = activities.map(activity => `
+            <div class="timeline-item">
+                <div class="timeline-date">${crm.formatDate(activity.activity_date)}</div>
+                <div class="timeline-content">
+                    <h6>${getActivityTypeLabel(activity.activity_type)}</h6>
+                    <p class="mb-1">${activity.description}</p>
+                    <small class="text-muted">
+                        <i class="fas fa-building"></i> ${activity.customer_company_name || 'N/A'} |
+                        <i class="fas fa-user"></i> ${activity.created_by_name}
+                    </small>
+                </div>
+            </div>
+        `).join('');
+
+        document.getElementById('recent-activities').innerHTML =
+            `<div class="timeline">${activitiesHtml}</div>`;
+    } catch (error) {
+        document.getElementById('recent-activities').innerHTML =
+            '<p class="text-danger">Không thể tải hoạt động</p>';
+    }
+}
+
+async function loadIndustryDistribution() {
+    try {
+        const industryData = await crm.loadCustomersByIndustry();
+
+        if (!industryData || Object.keys(industryData).length === 0) {
+            document.getElementById('industry-chart').innerHTML =
+                '<p class="text-muted">Chưa có dữ liệu</p>';
+            return;
+        }
+
+        const chartHtml = Object.entries(industryData)
+            .sort(([,a], [,b]) => b - a)
+            .slice(0, 8) // Top 8 industries
+            .map(([industry, count]) => `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge ${getIndustryClass(industry)}">${industry}</span>
+                    <span class="fw-bold">${count}</span>
+                </div>
+            `).join('');
+
+        document.getElementById('industry-chart').innerHTML = chartHtml;
+    } catch (error) {
+        document.getElementById('industry-chart').innerHTML =
+            '<p class="text-danger">Không thể tải dữ liệu</p>';
+    }
+}
+
+async function loadSalesDistribution() {
+    try {
+        const salesData = await crm.makeRequest('/dashboard/customers-by-sale');
+
+        if (!salesData || Object.keys(salesData).length === 0) {
+            document.getElementById('sales-distribution').innerHTML =
+                '<p class="text-muted">Chưa có dữ liệu</p>';
+            return;
+        }
+
+        const chartHtml = Object.entries(salesData)
+            .sort(([,a], [,b]) => b - a)
+            .map(([saleName, count]) => `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span>${saleName}</span>
+                    <span class="badge bg-primary">${count} khách hàng</span>
+                </div>
+            `).join('');
+
+        document.getElementById('sales-distribution').innerHTML = chartHtml;
+    } catch (error) {
+        document.getElementById('sales-distribution').innerHTML =
+            '<p class="text-danger">Không thể tải dữ liệu</p>';
+    }
+}
+
+function getActivityTypeLabel(type) {
+    const labels = {
+        'phone_call': '📞 Gọi điện',
+        'email': '📧 Email',
+        'meeting': '🤝 Họp',
+        'product_demo': '🎯 Demo sản phẩm',
+        'follow_up': '🔄 Follow-up',
+        'other': '📝 Khác'
+    };
+    return labels[type] || type;
+}
+
+function getIndustryClass(industry) {
+    return `industry-${industry.toLowerCase().replace(/\s+/g, '-')}`;
+}
+</script>
+{% endblock %}
